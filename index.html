@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GIBRAN-MANAGER — Supabase Realtime DB, PIN Vault & Multi-Device I/O</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+
+  <!-- PIN Access Gate Screen -->
+  <div id="authGate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo">GM</div>
+        <div>
+          <h2>GIBRAN-MANAGER</h2>
+          <p class="subtitle">Supabase Realtime DB • Kunci PIN & Multi-Device I/O</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active ripple-btn" data-mode="join">Masuk Database Ruang</button>
+        <button type="button" class="auth-tab ripple-btn" data-mode="create">Buat Ruang Baru</button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div class="form-group">
+          <label for="authRoomId">ID Ruang Database</label>
+          <input type="text" id="authRoomId" placeholder="Contoh: gibran-room" autocomplete="off" required />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="authPin">Kunci PIN (Min. 4 Karakter)</label>
+            <input type="password" id="authPin" placeholder="Masukkan PIN akses" minlength="4" required />
+          </div>
+          <div class="form-group">
+            <label for="authMemberName">Nama Kamu (Penginput)</label>
+            <input type="text" id="authMemberName" placeholder="Contoh: Gibran" required />
+          </div>
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="btn-primary btn-savings ripple-btn">
+          Buka Database & Realtime
+        </button>
+      </form>
+
+      <div id="configWarningBanner" class="auth-footer-note hidden">
+        <strong>Catatan Supabase:</strong> Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di <code>app.js</code> (serta jalankan <code>supabase_setup.sql</code>) agar perubahan antar perangkat muncul seketika lewat Supabase Realtime.
+      </div>
+
+      <div class="auth-footer-note">
+        Di perangkat lain, cukup buka link aplikasi lalu masukkan <strong>ID Ruang</strong> & <strong>PIN</strong> yang sama. Semua transaksi langsung muncul seketika (Realtime) tanpa perlu refresh.
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application -->
+  <div id="appShell" class="app-container hidden">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo">GM</div>
+        <div>
+          <h1>GIBRAN-MANAGER</h1>
+          <p class="subtitle">Database Keuangan, Tabungan & Tagihan • Supabase Realtime + PIN</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="liveSyncBadge" class="live-badge" title="Status Koneksi Supabase Realtime">
+          <span class="live-dot"></span>
+          <span id="liveSyncLabel">Realtime Connecting...</span>
+        </div>
+
+        <select id="currencySelector" class="btn-glass" title="Pilih Mata Uang">
+          <option value="EGP">EGP (E£) - Mesir</option>
+          <option value="IDR">IDR (Rp) - Rupiah</option>
+          <option value="USD">USD ($) - Dollar</option>
+        </select>
+
+        <button id="ioModalBtn" class="btn-glass ripple-btn" title="Input/Output Data Antar Perangkat (JSON / Kode)">
+          I/O & Ruang DB
+        </button>
+
+        <button id="lockVaultBtn" class="btn-glass btn-danger-outline ripple-btn" title="Kunci PIN">
+          Kunci PIN
+        </button>
+      </div>
+    </header>
+
+    <!-- Multiplayer Session Bar -->
+    <div class="session-bar">
+      <div class="session-info">
+        <span>DB Ruang: <strong id="currentRoomDisplay">-</strong></span>
+        <span class="sep">•</span>
+        <span>Member aktif: <strong id="currentMemberDisplay">-</strong></span>
+        <span class="sep">•</span>
+        <span id="lastSyncDisplay" class="muted-inline">Menghubungkan Realtime...</span>
+      </div>
+      <div class="session-actions">
+        <span id="activeMembersList" class="members-pills"></span>
+        <button id="manualPullBtn" class="mini-btn ripple-btn">↓ Tarik DB</button>
+        <button id="manualPushBtn" class="mini-btn ripple-btn">↑ Simpan DB</button>
+      </div>
+    </div>
+
+    <!-- Dashboard Cards -->
+    <section class="dashboard-grid">
+      <div class="card hero-card">
+        <div class="card-top">
+          <span class="badge-pill">Saldo Utama Tersedia</span>
+          <span class="pulse-dot"></span>
+        </div>
+        <h2 id="mainBalance" class="balance-amount">E£ 0</h2>
+        <p class="card-note">Otomatis berkurang saat ada <strong>Pengeluaran</strong>, <strong>Tabungan</strong>, atau <strong>Tagihan Dibayar</strong>.</p>
+      </div>
+
+      <div class="card stat-card">
+        <div class="stat-icon income-bg">↓</div>
+        <div class="stat-info">
+          <span class="stat-label">Total Pemasukan</span>
+          <h3 id="totalIncome" class="stat-value text-green">E£ 0</h3>
+        </div>
+      </div>
+
+      <div class="card stat-card">
+        <div class="stat-icon expense-bg">↑</div>
+        <div class="stat-info">
+          <span class="stat-label">Total Pengeluaran</span>
+          <h3 id="totalExpense" class="stat-value text-red">E£ 0</h3>
+        </div>
+      </div>
+
+      <div class="card stat-card">
+        <div class="stat-icon savings-bg">★</div>
+        <div class="stat-info">
+          <span class="stat-label">Terkumpul di Tabungan</span>
+          <h3 id="totalSavings" class="stat-value text-blue">E£ 0</h3>
+          <button id="withdrawSavingsBtn" class="mini-link-btn ripple-btn">Tarik ke Saldo Utama</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Interactive Workspace -->
+    <main class="workspace-grid">
+      <!-- Left Column: Forms & Bills -->
+      <div class="left-col">
+        <!-- Input Transaksi -->
+        <div class="card form-card">
+          <div class="tabs">
+            <button class="tab-btn active ripple-btn" data-tab="income">+ Pemasukan</button>
+            <button class="tab-btn ripple-btn" data-tab="expense">- Pengeluaran</button>
+            <button class="tab-btn ripple-btn" data-tab="savings">★ Simpan Tabungan</button>
+          </div>
+
+          <form id="transactionForm" class="styled-form">
+            <input type="hidden" id="txType" value="income" />
+            <div class="form-group">
+              <label for="txTitle" id="txTitleLabel">Sumber Pemasukan</label>
+              <input type="text" id="txTitle" placeholder="Contoh: Gaji Bulanan / Kiriman" required />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="txAmount">Nominal</label>
+                <input type="number" id="txAmount" min="1" step="any" placeholder="0" required />
+              </div>
+              <div class="form-group">
+                <label for="txCategory">Kategori</label>
+                <select id="txCategory">
+                  <option value="Gaji / Utama">Gaji / Utama</option>
+                  <option value="Makan & Minum">Makan & Minum</option>
+                  <option value="Transportasi">Transportasi</option>
+                  <option value="Belanja">Belanja</option>
+                  <option value="Dana Darurat">Dana Darurat</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" id="submitTxBtn" class="btn-primary btn-income ripple-btn">
+              Tambah Pemasukan
+            </button>
+          </form>
+        </div>
+
+        <!-- Tagihan (Bills) Section -->
+        <div class="card bills-card">
+          <div class="section-header">
+            <div>
+              <h3>Daftar Tagihan Aktif</h3>
+              <p class="section-sub">Klik <strong>Bayar</strong> untuk melunasi — saldo berkurang, tagihan hilang & tersimpan ke DB.</p>
+            </div>
+            <span id="billCountBadge" class="count-badge">0 Tagihan</span>
+          </div>
+
+          <form id="billForm" class="bill-add-form">
+            <input type="text" id="billName" placeholder="Nama tagihan (misal: Listrik, WiFi, Sewa)" required />
+            <input type="number" id="billAmount" min="1" step="any" placeholder="Nominal" required />
+            <input type="date" id="billDue" required />
+            <button type="submit" class="btn-accent ripple-btn">+ Tagihan</button>
+          </form>
+
+          <div id="billsList" class="bills-list">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Multiplayer Transaction History -->
+      <div class="right-col">
+        <div class="card history-card">
+          <div class="section-header">
+            <div>
+              <h3>Riwayat Database Transaksi</h3>
+              <p class="section-sub">Tersimpan otomatis & langsung tampil seketika di perangkat lain.</p>
+            </div>
+            <div class="filter-pills">
+              <button class="filter-btn active ripple-btn" data-filter="all">Semua</button>
+              <button class="filter-btn ripple-btn" data-filter="income">Masuk</button>
+              <button class="filter-btn ripple-btn" data-filter="expense">Keluar</button>
+              <button class="filter-btn ripple-btn" data-filter="savings">Tabungan</button>
+            </div>
+          </div>
+
+          <div id="historyList" class="history-list">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Multi-Device Input/Output & Room DB Modal -->
+  <div id="ioModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Input / Output Database Antar Perangkat</h3>
+          <p class="section-sub">Sinkron seketika via Supabase Realtime atau pindahkan lewat File JSON / Kode Teks.</p>
+        </div>
+        <button id="closeIoModalBtn" class="btn-close ripple-btn">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="info-box">
+          <div><strong>ID Ruang DB:</strong> <span id="modalRoomId">-</span></div>
+          <div><strong>Penginput Aktif:</strong> <span id="modalMemberName">-</span></div>
+          <div><strong>Backend Cloud:</strong> <span id="modalBackendStatus">Supabase Realtime</span></div>
+        </div>
+
+        <div class="form-group">
+          <label for="updateMemberInput">Ubah Nama Penginput</label>
+          <div class="inline-input-group">
+            <input type="text" id="updateMemberInput" placeholder="Nama baru" />
+            <button id="saveMemberNameBtn" type="button" class="btn-glass ripple-btn">Simpan Nama</button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="backup-section">
+          <h4>Output / Input File Database (.json)</h4>
+          <div class="backup-buttons">
+            <button id="exportJsonBtn" type="button" class="btn-glass ripple-btn">⬇ Output File (.json)</button>
+            <label for="importJsonInput" class="btn-glass ripple-btn file-label">
+              ⬆ Input File (.json)
+              <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+            </label>
+            <button id="resetDataBtn" type="button" class="btn-glass btn-danger-outline ripple-btn">
+              Reset DB Ruang
+            </button>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="backup-section">
+          <h4>Output / Input Kode Data Teks (Copy-Paste Antar Perangkat)</h4>
+          <p class="section-sub">Klik <strong>Salin Kode Output</strong> di perangkat asal, lalu tempel di perangkat lain dan klik <strong>Terapkan Input Kode</strong>.</p>
+          <textarea id="dataTransferBox" rows="4" class="code-textarea" placeholder="Klik 'Salin Kode Output' untuk melihat data, atau tempel kode data dari perangkat lain di sini..."></textarea>
+          <div class="backup-buttons">
+            <button id="copyOutputCodeBtn" type="button" class="btn-glass ripple-btn">📋 Salin Kode Output</button>
+            <button id="applyInputCodeBtn" type="button" class="btn-accent ripple-btn">✓ Terapkan Input Kode</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
