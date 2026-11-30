@@ -1,7 +1,7 @@
 // GIBRAN-MANAGER — Supabase Realtime Cloud Database + PIN Vault + Multi-Device I/O
 // Isi SUPABASE_URL dan SUPABASE_ANON_KEY dari Project Settings -> API di Supabase kamu.
 const SUPABASE_URL = 'https://vlqwuqctkjybybrdwlgb.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_cG-zuWvyvo5g5bn921EvMA_ITzf3GXO';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZscXd1cWN0a2p5YnlicmR3bGdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwNDY5NzcsImV4cCI6MjExMTYyMjk3N30.st_risM7s_cXiEuBRkpHvKo3wXJbXjcDDzgLH2hil_g';
 const SUPABASE_TABLE = 'gibran_rooms';
 
 const SESSION_KEY = 'gibran_manager_sb_session_v1';
